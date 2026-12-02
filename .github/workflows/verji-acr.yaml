@@ -1,4 +1,4 @@
-name: Build and push image to Verji Azure Image Registry 
+name: Build and push image to Verji Azure Image Registry and GHCR
 on:
     workflow_dispatch: {}
     # push:
@@ -12,6 +12,9 @@ jobs:
         name: Docker Buildx
         runs-on: ubuntu-latest
         environment: dockerhub
+        permissions:
+            contents: write # build-tag-number stores the build number as a git tag
+            packages: write # push to ghcr.io; also lets the build read @verji packages
         strategy:
             fail-fast: false
             matrix:
@@ -58,6 +61,13 @@ jobs:
                   username: ${{ secrets.ACR_USERNAME }}
                   password: ${{ secrets.ACR_PASSWORD }}
 
+            - name: Login to GHCR
+              uses: docker/login-action@343f7c4344506bcbf9b4de18042ae17996df046d # v3
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+
             - name: Docker meta
               id: meta
               uses: docker/metadata-action@dbef88086f6cef02e264edb7dbf63250c17cef6c # v5
@@ -86,8 +96,16 @@ jobs:
                     BUILD_ID=${{ steps.buildnumber.outputs.build_number }}
                     GITHUB_TOKEN=${{secrets.GITHUB_TOKEN}}
                   platforms: linux/amd64,linux/arm64
+                  # Keep min: it drops build-arg values from the image's provenance attestation.
+                  # Newer build-push-action versions default public repos to mode=max, which would
+                  # publish the SDK tokens passed as build-args above.
+                  provenance: mode=min
                   #tags: acrverjing.azurecr.io/verji-element-app-image:${{ env.RELEASE_VERSION }}
-                  tags: ${{ steps.meta.outputs.tags }}-${{steps.buildnumber.outputs.build_number}}
+                  # One build, pushed to both registries under the same tag (e.g. verji-develop-203).
+                  # The ACR line is unchanged; the GHCR line rebuilds the same tag from the meta version.
+                  tags: |
+                      ${{ steps.meta.outputs.tags }}-${{steps.buildnumber.outputs.build_number}}
+                      ghcr.io/verji/verji-element-app-image:${{ steps.meta.outputs.version }}-${{ steps.buildnumber.outputs.build_number }}
                   labels: ${{ steps.meta.outputs.labels }}
 
             # - name: Update repo description
