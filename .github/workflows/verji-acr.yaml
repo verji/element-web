@@ -103,9 +103,11 @@ jobs:
                   #tags: acrverjing.azurecr.io/verji-element-app-image:${{ env.RELEASE_VERSION }}
                   # One build, pushed to both registries under the same tag (e.g. verji-develop-203).
                   # The ACR line is unchanged; the GHCR line rebuilds the same tag from the meta version.
+                  # GHCR also gets `latest`, from verji-develop runs only (the line is empty on other branches).
                   tags: |
                       ${{ steps.meta.outputs.tags }}-${{steps.buildnumber.outputs.build_number}}
                       ghcr.io/verji/verji-element-app-image:${{ steps.meta.outputs.version }}-${{ steps.buildnumber.outputs.build_number }}
+                      ${{ github.ref == 'refs/heads/verji-develop' && 'ghcr.io/verji/verji-element-app-image:latest' || '' }}
                   labels: ${{ steps.meta.outputs.labels }}
 
             # - name: Update repo description
